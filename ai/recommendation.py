@@ -1,16 +1,86 @@
+import os
+import streamlit as st
 from google import genai
 from dotenv import load_dotenv
-import os
 
-# Load environment variables
+# Load environment variables (local .env)
 load_dotenv()
 
-# Create client
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+# Models tried in order. If one fails, the next is used.
+MODELS = [
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
+
+FALLBACK_TIPS = {
+    "default": """**About this Condition**
+This is a common skin concern that can be managed with a consistent routine.
+
+**Recommended Skin Care**
+- Cleanse your face twice a day with a gentle cleanser
+- Moisturise daily and use SPF 30+ sunscreen
+- Drink enough water and sleep 7-8 hours
+
+**Things to Avoid**
+- Harsh scrubs, hot water and touching your face often
+
+**When to Visit a Dermatologist**
+If it persists, spreads or gets worse, consult a dermatologist.""",
+
+    "redness": """**About this Condition**
+Redness usually means the skin is irritated or sensitive.
+
+**Recommended Skin Care**
+- Fragrance-free gentle cleanser
+- Soothing moisturiser (aloe, centella, ceramides)
+- SPF 30+ every day
+
+**Ingredients to Look For**
+Niacinamide, centella asiatica, ceramides, aloe vera
+
+**Things to Avoid**
+Hot water, alcohol-based products, strong acids and scrubs
+
+**When to Visit a Dermatologist**
+If redness lasts more than 2 weeks or comes with pain or swelling.""",
+
+    "wrinkles": """**About this Condition**
+Wrinkles are fine lines that form as skin loses elasticity, mostly due to age and sun.
+
+**Recommended Skin Care**
+- SPF 30+ every single day
+- Moisturise with hyaluronic acid or ceramides
+- Retinol at night (start slowly, 2 times a week)
+
+**Ingredients to Look For**
+Retinol, peptides, vitamin C, hyaluronic acid
+
+**Things to Avoid**
+Smoking, too much sun, harsh scrubbing
+
+**When to Visit a Dermatologist**
+For professional treatments or if you want a personalised plan.""",
+}
+
+
+def _get_api_key():
+    key = os.getenv("GEMINI_API_KEY")
+    if key:
+        return key
+    try:
+        return st.secrets["GEMINI_API_KEY"]
+    except Exception:
+        return None
+
+
+def _fallback(condition):
+    key = str(condition).lower().strip().replace(" ", "_")
+    tips = FALLBACK_TIPS.get(key, FALLBACK_TIPS["default"])
+    return tips + "\n\n*(Personalised tips are temporarily unavailable, showing general advice.)*"
 
 
 def get_recommendation(condition):
-
     prompt = f"""
 You are an expert dermatologist.
 
@@ -38,41 +108,24 @@ Keep the explanation beginner-friendly.
 Do not mention AI.
 """
 
-    response = client.models.generate_content(
-        model="gemini-3-flash-preview",
-        contents=prompt,
-    )
+    api_key = _get_api_key()
+    if not api_key:
+        return _fallback(condition)
 
-    return response.text
+    try:
+        client = genai.Client(api_key=api_key)  # created here, so no crash at import
+    except Exception:
+        return _fallback(condition)
 
-# User uploads image
+    for model_name in MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            if response.text:
+                return response.text
+        except Exception:
+            continue  # try the next model
 
-# ↓
-
-# predict_skin()
-
-# ↓
-
-# Prediction:
-# Redness
-
-# ↓
-
-# get_recommendation("Redness")
-
-# ↓
-
-# Gemini
-
-# ↓
-
-# Returns
-
-# About the condition
-# Morning routine
-# Night routine
-# Ingredients
-# Products
-# Diet
-# Lifestyle
-# Doctor advice
+    return _fallback(condition)
