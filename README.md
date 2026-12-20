@@ -1,4 +1,8 @@
+
 # SkinSense AI
+
+## 🔗 Live Demo
+https://skinsense-ai-diksha.streamlit.app
 
 AI-powered skin analysis assistant that combines Computer Vision, Deep Learning, and Generative AI to analyze facial skin conditions and provide personalized skincare recommendations.
 
