@@ -1,58 +1,44 @@
 import numpy as np
-import mediapipe as mp 
+import mediapipe as mp
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps
 
-def detect_faces(image):#image - PIL Image object
-    image_np=np.array(image)#image_np- numpy array representation of the image(pil)
-    face= None
+_mp_face_detection = mp.solutions.face_detection
 
-    mp_face_detection=mp.solutions.face_detection
-    #soluions is a collection of pre-trained AI models.( hands ,pose,facemesh,face detection)
-    
-    face_detector=mp_face_detection.FaceDetection(model_selection=0,min_detection_confidence=0.5)
-#as we can see in FaceDetection F is capital ie its a class
 
-    results = face_detector.process(image_np) 
-    #process- processes the image and returns the detection results
-    #result-Information about detected faces(cordinates ,confidence)
+def detect_faces(image):
+    """image: PIL Image. Returns (annotated PIL image, cropped face PIL image or None)."""
+    # Normalise: fix phone rotation, force 3-channel RGB (mediapipe needs RGB)
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    image_np = np.array(image, dtype=np.uint8)
+    h, w, _ = image_np.shape
+
+    face = None
+
+    with _mp_face_detection.FaceDetection(
+        model_selection=0, min_detection_confidence=0.5
+    ) as face_detector:
+        results = face_detector.process(image_np)
+
     if results.detections:
-      for detection in results.detections:
-        bbox=detection.location_data.relative_bounding_box
-        h, w, _=image_np.shape
-        x=int(bbox.xmin * w)
-        y=int(bbox.ymin * h)
-        width=int(bbox.width * w)
-        height=int(bbox.height * h)
+        # use the most confident detection only
+        detection = max(results.detections, key=lambda d: d.score[0])
+        bbox = detection.location_data.relative_bounding_box
 
-        #bbox-bounding box-MediaPipe doesn't return the face image.
-        # Instead, it returns a rectangle around the face.
-        # inside bbox-facelocation info(xmin,ymin,width,height)
-        
-        cv2.rectangle(
-            image_np,# to draw rectangle on numpy image(array)
-            (x, y),#top left cordinates
-            (x + width, y + height),# bottom right
-            (0, 255, 0),# BGRcolor(b=0,g=255,r=0)
-            2# border thicknes
-        )
-        face=image_np[y:y+height,x:x+width]
-      
-      #cv2.rectangle -draws a rectangle on the image_np with the specified coordinates and color (green in this case) and thickness (2 pixels).
-    if face is not None:
-           return Image.fromarray(image_np),Image.fromarray(face)
+        x1 = int(bbox.xmin * w)
+        y1 = int(bbox.ymin * h)
+        x2 = x1 + int(bbox.width * w)
+        y2 = y1 + int(bbox.height * h)
 
+        # clamp inside the image so crop is never empty or negative
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(w, x2), min(h, y2)
 
-    return Image.fromarray(image_np), None
+        if x2 > x1 and y2 > y1:
+            # crop BEFORE drawing, so the rectangle is not inside the face crop
+            face = np.ascontiguousarray(image_np[y1:y2, x1:x2])
+            cv2.rectangle(image_np, (x1, y1), (x2, y2), (0, 255, 0), 2)
 
-
-    #first image uploaded
-    #this is read by pil
-    #then we convert imge into numpy array
-    #cuz mediapipe works on numpyarray only
-    #then mediapipes pre-trained face detection model detects the face 
-    # and return bbox cordinates
-    #then i convert these cordinates into pixels(x,y,width,height)
-    #opencv takes these info and draws a rectangle on the image_np
-    #then finnaly i convert numpy array back to pil image 
-    # and displayit using streamlit
+    processed = Image.fromarray(image_np)
+    cropped = Image.fromarray(face) if face is not None else None
+    return processed, cropped

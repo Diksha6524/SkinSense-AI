@@ -70,7 +70,7 @@ if image is not None:
     # show processed image
     processed_show = to_displayable(processed_image)
     if processed_show is not None:
-        st.image(processed_show, caption="Processed Image", use_container_width=True)
+        st.image(processed_show, caption="Processed Image", use_container_width=True, output_format="PNG")
 
     # show cropped face
     face_show = None
@@ -81,7 +81,7 @@ if image is not None:
         st.error("No face detected. Please upload a clear, front-facing photo 🙂")
         st.stop()
 
-    st.image(face_show, caption="Detected Face", use_container_width=True)
+    st.image(face_show, caption="Detected Face", use_container_width=True, output_format="PNG")
 
     # predict
     predicted_class, confidence, top3_predictions = predict_skin(cropped_face)
