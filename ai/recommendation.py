@@ -8,9 +8,8 @@ load_dotenv()
 
 # Models tried in order. If one fails, the next is used.
 MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-3-flash-preview",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
 ]
 
 FALLBACK_TIPS = {
