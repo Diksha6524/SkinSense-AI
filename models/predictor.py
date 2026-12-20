@@ -68,10 +68,10 @@ def predict_skin(image):
 def get_severity(confidence):
 
     if confidence < 0.50:
-        return "🟢 Mild"
+        return " Mild"
 
     elif confidence < 0.80:
-        return "🟡 Moderate"
+        return "Moderate"
 
     else:
-        return "🔴 Severe"
+        return "Severe"

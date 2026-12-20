@@ -9,7 +9,7 @@ __pycache__/
 *.pyc
 
 # Trained models
-*.keras
+!models/model.keras
 *.h5
 
 # OS files
