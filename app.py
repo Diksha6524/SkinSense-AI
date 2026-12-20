@@ -1,5 +1,14 @@
-import streamlit as st# for ui(buttons, text, images, etc)
+import streamlit as st  # for ui (buttons, text, images, etc)
 import numpy as np
+from PIL import Image  # open, read, process images
+
+from utils.face_detection import detect_faces
+# from utils.preprocessing import preprocess_image
+from models.predictor import predict_skin, get_severity
+# from assets.skin_info import SKIN_INFO
+from ai.recommendation import get_recommendation
+from reports.report_generator import create_pdf
+
 
 def to_displayable(img):
     """Convert any image/array to a uint8 RGB array that st.image can show."""
@@ -10,39 +19,17 @@ def to_displayable(img):
         if arr.max() <= 1.0:
             arr = arr * 255
         arr = arr.clip(0, 255).astype(np.uint8)
-    if arr.ndim == 2:                      # grayscale -> RGB
+    if arr.ndim == 2:  # grayscale -> RGB
         arr = np.stack([arr] * 3, axis=-1)
-    elif arr.shape[-1] == 4:               # RGBA -> RGB
+    elif arr.shape[-1] == 4:  # RGBA -> RGB
         arr = arr[..., :3]
     return arr
-from PIL import Image #used to import the image class from the python imaginglib(pil)(pillow)#open read process images
-
-
-from utils.face_detection import detect_faces
-# from utils.preprocessing import preprocess_image
-from models.predictor import predict_skin,get_severity
-# from assets.skin_info import SKIN_INFO
-from ai.recommendation import get_recommendation
-from reports.report_generator import create_pdf
 
 
 st.title("SkinSense AI")
-
 st.write("Upload a facial image for skin analysis.")
 
-# uploaded_file = st.file_uploader(
-#     "Choose an image",
-#     type=["jpg", "jpeg", "png"]
-# )
-
-# input_method = st.radio(
-#     "Choose Input Method",
-#     ["Upload Image", "Use Webcam"]
-# )
-
-
 # -------- Input Method Buttons --------
-
 if "input_method" not in st.session_state:
     st.session_state.input_method = "Upload Image"
 
@@ -58,12 +45,6 @@ with col2:
 
 input_method = st.session_state.input_method
 
-
-
-
-
-
-
 image = None
 
 if input_method == "Upload Image":
@@ -71,122 +52,79 @@ if input_method == "Upload Image":
         "Choose an image",
         type=["jpg", "jpeg", "png"]
     )
-
     if uploaded_file:
         image = Image.open(uploaded_file)
-
 else:
     camera_image = st.camera_input("Take a picture")
-
     if camera_image:
         image = Image.open(camera_image)
 
-
-
-
-
-
-
-
-
-
-
-# Button created to upload an image-if uploaded_file is not None:
+# -------- Main Analysis --------
 if image is not None:
-
-    # image = Image.open(uploaded_file)
 
     processed_image, cropped_face = detect_faces(image)
 
-processed_show = to_displayable(processed_image)
-if processed_show is not None:
-    st.image(processed_show, caption="Processed Image", use_container_width=True)
+    # show processed image
+    processed_show = to_displayable(processed_image)
+    if processed_show is not None:
+        st.image(processed_show, caption="Processed Image", use_container_width=True)
 
-if cropped_face is not None:
-    face_show = to_displayable(cropped_face)
-    if face_show is not None:
-        st.image(face_show, caption="Detected Face", use_container_width=True)
-    else:
+    # show cropped face
+    face_show = None
+    if cropped_face is not None:
+        face_show = to_displayable(cropped_face)
+
+    if face_show is None:
         st.error("No face detected. Please upload a clear, front-facing photo 🙂")
         st.stop()
-else:
-    st.error("No face detected. Please upload a clear, front-facing photo 🙂")
-    st.stop()
-        #preprocess for AI model
-        # processed_face = preprocess_image(cropped_face)
 
-        #predict
-        predicted_class, confidence, top3_predictions = predict_skin(cropped_face)
+    st.image(face_show, caption="Detected Face", use_container_width=True)
 
-        st.success(f"Prediction: {predicted_class.replace('_', ' ').title()}")
+    # predict
+    predicted_class, confidence, top3_predictions = predict_skin(cropped_face)
 
-        st.info(f"Confidence: {confidence * 100:.2f}%")
-        with st.spinner("Generating skincare recommendations..."):
-          recommendation = get_recommendation(predicted_class)
+    st.success(f"Prediction: {predicted_class.replace('_', ' ').title()}")
+    st.info(f"Confidence: {confidence * 100:.2f}%")
 
-          st.markdown(recommendation)
+    with st.spinner("Generating skincare recommendations..."):
+        recommendation = get_recommendation(predicted_class)
 
+    st.markdown(recommendation)
 
+    severity = get_severity(confidence)
 
+    pdf_file = "SkinSense_Report.pdf"
 
-
-
-        severity = get_severity(confidence)
-
-
-        pdf_file = "SkinSense_Report.pdf"
-
-        create_pdf(
-    pdf_file,
-    predicted_class.replace("_", " ").title(),
-    confidence,
-    severity,
-    top3_predictions,
-    recommendation,
-)
-
-        st.subheader("Severity")
-
-        st.warning(severity)
-
-
-
-        
-        st.subheader("Top 3 Predictions")
-
-        for skin_type, score in top3_predictions:
-          st.write(f"• {skin_type.replace('_', ' ').title()} : {score*100:.2f}%")
-
-        # info = SKIN_INFO[predicted_class]
-
-        # st.subheader("About this Condition")
-
-        # st.write(info["description"])
-
-        # st.subheader("Recommended Skin Care")
-
-        # for tip in info["tips"]:
-        #   st.write("✅", tip)
-
-        st.warning(
-    "This prediction is generated by an AI model and should not replace professional medical advice."
-)    
-        with open(pdf_file, "rb") as file:
-         st.download_button(
-        label="📄 Download Skin Report",
-        data=file,
-        file_name="SkinSense_Report.pdf",
-        mime="application/pdf",
+    create_pdf(
+        pdf_file,
+        predicted_class.replace("_", " ").title(),
+        confidence,
+        severity,
+        top3_predictions,
+        recommendation,
     )
 
-    else:
-        st.warning("No face detected.")
+    st.subheader("Severity")
+    st.warning(severity)
 
+    st.subheader("Top 3 Predictions")
+    for skin_type, score in top3_predictions:
+        st.write(f"• {skin_type.replace('_', ' ').title()} : {score * 100:.2f}%")
 
+    st.warning(
+        "This prediction is generated by an AI model and should not replace professional medical advice."
+    )
 
+    with open(pdf_file, "rb") as file:
+        st.download_button(
+            label="📄 Download Skin Report",
+            data=file,
+            file_name="SkinSense_Report.pdf",
+            mime="application/pdf",
+        )
+
+else:
+    st.info("Please upload an image or take a photo to start.")
 
 # Run:
 # streamlit run app.py
-
-
-   
