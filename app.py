@@ -66,6 +66,7 @@ else:
 if image is not None:
 
     processed_image, cropped_face = detect_faces(image)
+    st.write(type(processed_image), processed_image.size)
 
     # show processed image
     processed_show = to_displayable(processed_image)
