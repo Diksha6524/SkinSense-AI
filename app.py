@@ -11,19 +11,22 @@ from reports.report_generator import create_pdf
 
 
 def to_displayable(img):
-    """Convert any image/array to a uint8 RGB array that st.image can show."""
-    arr = np.array(img)
+    """Return a PIL RGB image that st.image can always show."""
+    if isinstance(img, Image.Image):
+        return img.convert("RGB")
+    arr = np.asarray(img)
     if arr.size == 0:
         return None
+    arr = np.squeeze(arr)
     if arr.dtype != np.uint8:
         if arr.max() <= 1.0:
             arr = arr * 255
-        arr = arr.clip(0, 255).astype(np.uint8)
-    if arr.ndim == 2:  # grayscale -> RGB
+        arr = np.clip(arr, 0, 255).astype(np.uint8)
+    if arr.ndim == 2:
         arr = np.stack([arr] * 3, axis=-1)
-    elif arr.shape[-1] == 4:  # RGBA -> RGB
+    elif arr.shape[-1] == 4:
         arr = arr[..., :3]
-    return arr
+    return Image.fromarray(arr).convert("RGB")
 
 
 st.title("SkinSense AI")
