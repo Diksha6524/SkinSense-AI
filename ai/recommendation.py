@@ -109,15 +109,15 @@ Do not mention AI.
 
     api_key = _get_api_key()
     if not api_key:
-        st.caption("Debug: API key NOT found (check Streamlit Secrets name: GEMINI_API_KEY)")
+        #st.caption("Debug: API key NOT found (check Streamlit Secrets name: GEMINI_API_KEY)")
         return _fallback(condition)
 
-    st.caption(f"Debug: key found, ends with ...{api_key[-4:]}")
+    #st.caption(f"Debug: key found, ends with ...{api_key[-4:]}")
 
     try:
         client = genai.Client(api_key=api_key)
     except Exception as e:
-        st.caption(f"Debug: client error - {type(e).__name__}: {str(e)[:200]}")
+        #st.caption(f"Debug: client error - {type(e).__name__}: {str(e)[:200]}")
         return _fallback(condition)
 
     for model_name in MODELS:
@@ -129,7 +129,7 @@ Do not mention AI.
             if response.text:
                 return response.text
         except Exception as e:
-            st.caption(f"Debug {model_name}: {type(e).__name__} - {str(e)[:250]}")
+            #st.caption(f"Debug {model_name}: {type(e).__name__} - {str(e)[:250]}")
             continue
 
     return _fallback(condition)
