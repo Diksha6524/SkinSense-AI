@@ -28,7 +28,25 @@ def to_displayable(img):
         arr = arr[..., :3]
     return Image.fromarray(arr).convert("RGB")
 
+import base64
+import io
 
+def show_image(img, caption=""):
+    if not isinstance(img, Image.Image):
+        img = Image.fromarray(np.asarray(img))
+    img = img.convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode()
+    st.markdown(
+        f"""
+        <div style="text-align:center; margin-bottom:12px;">
+            <img src="data:image/png;base64,{b64}" style="max-width:100%; border-radius:8px;" />
+            <p style="color:gray; font-size:14px; margin-top:4px;">{caption}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 st.title("SkinSense AI")
 st.write("Upload a facial image for skin analysis.")
 
@@ -66,12 +84,12 @@ else:
 if image is not None:
 
     processed_image, cropped_face = detect_faces(image)
-    st.write(type(processed_image), processed_image.size)
+    
 
     # show processed image
     processed_show = to_displayable(processed_image)
     if processed_show is not None:
-        st.image(processed_show, caption="Processed Image", use_container_width=True, output_format="PNG")
+        show_image(processed_show, "Processed Image")
 
     # show cropped face
     face_show = None
@@ -82,7 +100,7 @@ if image is not None:
         st.error("No face detected. Please upload a clear, front-facing photo 🙂")
         st.stop()
 
-    st.image(face_show, caption="Detected Face", use_container_width=True, output_format="PNG")
+    show_image(face_show, "Detected Face")
 
     # predict
     predicted_class, confidence, top3_predictions = predict_skin(cropped_face)
