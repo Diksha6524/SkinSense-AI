@@ -1,4 +1,20 @@
 import streamlit as st# for ui(buttons, text, images, etc)
+import numpy as np
+
+def to_displayable(img):
+    """Convert any image/array to a uint8 RGB array that st.image can show."""
+    arr = np.array(img)
+    if arr.size == 0:
+        return None
+    if arr.dtype != np.uint8:
+        if arr.max() <= 1.0:
+            arr = arr * 255
+        arr = arr.clip(0, 255).astype(np.uint8)
+    if arr.ndim == 2:                      # grayscale -> RGB
+        arr = np.stack([arr] * 3, axis=-1)
+    elif arr.shape[-1] == 4:               # RGBA -> RGB
+        arr = arr[..., :3]
+    return arr
 from PIL import Image #used to import the image class from the python imaginglib(pil)(pillow)#open read process images
 
 
@@ -82,21 +98,20 @@ if image is not None:
 
     processed_image, cropped_face = detect_faces(image)
 
-    st.image(
-        processed_image,
-        caption="Detected Face",
-         width="stretch"
-    )
+processed_show = to_displayable(processed_image)
+if processed_show is not None:
+    st.image(processed_show, caption="Processed Image", use_container_width=True)
 
-    if cropped_face is not None:
-
-        #show cropped face
-
-        st.image(
-            cropped_face,
-            caption="Detected Face",
-            width="stretch"
-        )
+if cropped_face is not None:
+    face_show = to_displayable(cropped_face)
+    if face_show is not None:
+        st.image(face_show, caption="Detected Face", use_container_width=True)
+    else:
+        st.error("No face detected. Please upload a clear, front-facing photo 🙂")
+        st.stop()
+else:
+    st.error("No face detected. Please upload a clear, front-facing photo 🙂")
+    st.stop()
         #preprocess for AI model
         # processed_face = preprocess_image(cropped_face)
 
